@@ -5,7 +5,7 @@ def isProjectMod (m : Name) : Bool :=
   !(m.getRoot ∈ [`Init, `Lean, `Std, `Mathlib, `Batteries, `Aesop, `Qq, `ProofWidgets,
      `Plausible, `ImportGraph, `LeanSearchClient, `Lake])
 
-partial def closure (env : Environment) (start : Name) : NameSet := Id.run do
+partial def modClosure (env : Environment) (start : Name) : NameSet := Id.run do
   let names := env.header.moduleNames
   let mut idx : Std.HashMap Name Nat := {}
   for i in [0:names.size] do idx := idx.insert names[i]! i
@@ -25,8 +25,8 @@ elab "#prune_report" : command => do
   let env ← getEnv
   let top := `Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.AbsMain
   let frozenTop := `Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.SecondThirdPrimeConditionTransferAlt
-  let all := closure env top
-  let frozen := closure env frozenTop
+  let all := modClosure env top
+  let frozen := modClosure env frozenTop
   let editable := all.toList.filter (!frozen.contains ·)
   let edSet : NameSet := editable.foldl (·.insert ·) {}
   -- reachability from absMain
