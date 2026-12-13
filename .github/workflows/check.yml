@@ -25,7 +25,11 @@ jobs:
       - name: Check attempts
         run: |
           status=0
-          for f in attempts/*.lean; do
+          files=(attempts/*.lean)
+          if [[ "$GITHUB_REF_NAME" == dot/core12-core32-golf ]]; then
+            files=(attempts/best.lean attempts/dot-core12.lean)
+          fi
+          for f in "${files[@]}"; do
             echo "=== $f"
             cp "$f" /tmp/A.lean
             n=$(basename "$f" .lean | tr -c 'A-Za-z0-9\n' '_')
@@ -33,6 +37,7 @@ jobs:
             start=$(date +%s)
             if lake env lean /tmp/A.lean > /tmp/out.txt 2>&1; then r=PASS; else r=FAIL; status=1; fi
             cat /tmp/out.txt
+            if ! grep -Fxq "'AlpogeRHCore12.cyclotomicPowerSeriesRigidity' depends on axioms: [propext, Classical.choice, Quot.sound]" /tmp/out.txt; then r=FAIL; status=1; fi
             grep -nE '\bsorry\b|\badmit\b' "$f" && { r=FAIL; status=1; }
             echo "RESULT $f $r $(( $(date +%s) - start ))s $(python3 scripts/count_tokens.py "$f" 2>&1 | tail -1)" | tee -a $GITHUB_STEP_SUMMARY
           done

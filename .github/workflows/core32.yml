@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: homeowmorphism/riemann-hypothesis-original
+          ref: dfb571ff830b527224f1af09b00c7cccfc3b7ab3
           path: orig
           fetch-depth: 1
       - name: Install elan
@@ -29,6 +30,10 @@ jobs:
       - name: Overlay edits
         run: |
           if [ -d core32/Development ]; then cp -r core32/Development orig/src/; fi
+          if test -f core32/rank-two-golf.patch; then
+            git -C orig apply --check < core32/rank-two-golf.patch
+            git -C orig apply < core32/rank-two-golf.patch
+          fi
           cp core32/Solution.lean orig/src/Solution.lean
           find core32 -name '*.lean' | xargs grep -nwE 'sorry|admit' && { echo "sorry/admit found"; exit 1; } || true
       - name: Build AbsMain closure
@@ -42,4 +47,5 @@ jobs:
           printf '\n#print axioms AlpogeRHCore32.curveDVRSpecializationPropagation\n' >> src/Solution.lean
           source scripts/cache-env.sh
           lake env lean src/Solution.lean | tee out.txt
-          grep -q "depends on axioms: \[propext, Classical.choice, Quot.sound\]" out.txt && echo "RESULT core32 PASS" | tee -a $GITHUB_STEP_SUMMARY
+          grep -Fxq "'AlpogeRHCore32.curveDVRSpecializationPropagation' depends on axioms: [propext, Classical.choice, Quot.sound]" out.txt
+          echo "RESULT core32 PASS" | tee -a "$GITHUB_STEP_SUMMARY"

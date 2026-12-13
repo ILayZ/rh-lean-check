@@ -1,0 +1,24 @@
+--- a/src/Development/AutomorphicArithmetic/AutomorphicVarieties/CurveDVRSpecialization/ComponentsGoodRankTwo.lean
++++ b/src/Development/AutomorphicArithmetic/AutomorphicVarieties/CurveDVRSpecialization/ComponentsGoodRankTwo.lean
+@@ -71,17 +71,12 @@
+     have key : ∀ q : Ideal L.R, Relation.ReflTransGen
+         (fun P Q => P ∈ (⊥ : Ideal L.R).minimalPrimes ∧ Q ∈ (⊥ : Ideal L.R).minimalPrimes ∧
+           ((2 * F.d + 1 : ℕ) : WithBot ℕ∞) ≤ ringKrullDim (L.R ⧸ (P ⊔ Q))) P.asIdeal q →
+-        ∀ Q : PrimeSpectrum L.R, Q.asIdeal = q → Relation.ReflTransGen (ld M L).Adj P Q := by
++        ∀ hq : q.IsPrime, Relation.ReflTransGen (ld M L).Adj P ⟨q, hq⟩ := by
+       intro q h
+       induction h with
+-      | refl =>
+-        intro Q hQ
+-        rw [PrimeSpectrum.ext hQ]
+-      | @tail b c _ hbc ih =>
+-        intro Q hQ
+-        subst hQ
+-        exact (ih ⟨b, hbc.1.1.1⟩ rfl).tail hbc
+-    exact key _ (hc.2 _ hP _ hQ) Q rfl
++      | refl => exact fun _ => Relation.ReflTransGen.refl
++      | tail _ hab ih => exact fun _ => (ih hab.1.1.1).tail hab
++    exact key _ (hc.2 _ hP _ hQ) Q.isPrime
+   · intro P hP
+     exact Or.inl (ht _ hP)
+   · intro p hp hI hG P hP
