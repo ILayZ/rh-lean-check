@@ -39,6 +39,7 @@ jobs:
           cp ../core32/tools/Prune.lean /tmp/Prune.lean
           lake env lean /tmp/Prune.lean 2>&1 | tail -20
           ls -la prune_report.json
+          python3 ../core32/tools/apply_frozen.py prune_report.json ../core32/frozen_upstream_manifest.json | tee -a $GITHUB_STEP_SUMMARY
           python3 ../core32/tools/count.py prune_report.json src | tee -a $GITHUB_STEP_SUMMARY
       - name: Prune
         run: |
