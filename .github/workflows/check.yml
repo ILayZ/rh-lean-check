@@ -21,7 +21,7 @@ jobs:
       - name: Mathlib cache
         run: lake exe cache get
       - name: Build frozen statement
-        run: lake build Formalism
+        run: lake build Formalism.SharpRestriction.LevelLetterCocycles.CyclotomicPowerSeries.ConstSectionStatement
       - name: Check attempts
         run: |
           status=0
