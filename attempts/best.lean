@@ -222,37 +222,22 @@ theorem descent : DescendDvdStatement := by
 
 theorem coprime : PsCoprimeStatement := by
   intro O _ l φ h
-  let c : PowerSeries O := C (l : O)
-  let q := X + c
-  have const (s : ℕ) : (φ ^ s) c = c := (φ ^ s).commutes _
-  have divX (s : ℕ) : X ∣ (φ ^ s) X := by
-    induction s with
-    | zero => exact dvd_refl _
-    | succ s ih =>
-      rw [pow_succ', AlgHom.mul_apply]
-      exact ((dvd_mul_right _ _).trans h).trans (map_dvd φ ih)
-  have step (t : ℕ) : q ∣ (φ ^ (t+1)) X := by
-    rw [pow_succ', AlgHom.mul_apply]
-    exact ((dvd_mul_left _ _).trans h).trans (map_dvd φ (divX t))
-  have span (a : PowerSeries O) (s : ℕ) (ha : a ∣ (φ ^ s) X) :
-      c ∈ Ideal.span {(φ ^ s) q, a} := by
-    obtain ⟨d,hd⟩ := ha
-    rw [Ideal.mem_span_pair]
-    refine ⟨1, -d, ?_⟩
-    dsimp [q]
-    rw [map_add, const, hd]
-    ring
   simp only [← AlgHom.coe_pow]
-  refine ⟨fun s => span X s (divX s), ?_⟩
-  have lt (s t : ℕ) (hlt : s < t) : c ∈ Ideal.span {(φ ^ s) q, (φ ^ t) q} := by
-    obtain ⟨j,rfl⟩ := Nat.exists_eq_add_of_lt hlt
-    rw [Set.pair_comm]
-    apply span
-    simpa [pow_add, AlgHom.mul_apply, Nat.add_assoc] using map_dvd (φ ^ s) (step j)
-  intro s t hne
-  rcases lt_or_gt_of_ne hne with h' | h'
-  · exact lt s t h'
-  · rw [Set.pair_comm]; exact lt t s h'
+  have d (s : ℕ) : X ∣ (φ ^ s) X := by
+    induction s with
+    | zero => exact dvd_rfl
+    | succ s ih => rw [pow_succ', AlgHom.mul_apply]; exact ((dvd_mul_right _ _).trans h).trans (map_dvd φ ih)
+  have e (a : PowerSeries O) (s : ℕ) (ha : a ∣ (φ ^ s) X) : C (l : O) ∈ Ideal.span {(φ ^ s) (X + C (l : O)), a} := by
+    obtain ⟨c, hc⟩ := ha
+    exact Ideal.mem_span_pair.2 ⟨1, -c, by rw [map_add, show (φ ^ s) (C (l : O)) = C (l : O) from (φ ^ s).commutes _, hc]; ring⟩
+  refine ⟨fun s => e X s (d s), fun s t hne => ?_⟩
+  wlog hlt : s < t generalizing s t
+  · rw [Set.pair_comm]; exact this t s hne.symm (by omega)
+  obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_lt hlt
+  rw [Set.pair_comm]
+  apply e
+  rw [add_assoc, pow_add, AlgHom.mul_apply, pow_succ', AlgHom.mul_apply]
+  exact map_dvd _ (((dvd_mul_left _ _).trans h).trans (map_dvd φ (d j)))
 
 end CyclotomicProof
 
@@ -272,64 +257,3 @@ theorem cyclotomicPowerSeriesRigidity :
   ⟨unique, complete, distinguished, simple, exponential, descent, split, coprime⟩
 
 end AlpogeRHCore12
-
-namespace Lab
-open PowerSeries IsLocalRing LevelStatements.Lv CyclotomicProof
-
-theorem coprime2 : PsCoprimeStatement := by
-  intro O _ l φ h
-  simp only [← AlgHom.coe_pow]
-  have d (s : ℕ) : X ∣ (φ ^ s) X := by
-    induction s with
-    | zero => exact dvd_rfl
-    | succ s ih => rw [pow_succ', AlgHom.mul_apply]; exact ((dvd_mul_right _ _).trans h).trans (map_dvd φ ih)
-  have e (a : PowerSeries O) (s : ℕ) (ha : a ∣ (φ ^ s) X) : C (l : O) ∈ Ideal.span {(φ ^ s) (X + C (l : O)), a} := by
-    obtain ⟨c, hc⟩ := ha
-    exact Ideal.mem_span_pair.2 ⟨1, -c, by rw [map_add, show (φ ^ s) (C (l : O)) = C (l : O) from (φ ^ s).commutes _, hc]; ring⟩
-  refine ⟨fun s => e X s (d s), fun s t hne => ?_⟩
-  wlog hlt : s < t generalizing s t
-  · rw [Set.pair_comm]; exact this t s hne.symm (by omega)
-  obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_lt hlt
-  rw [Set.pair_comm]
-  apply e
-  rw [add_assoc, pow_add, AlgHom.mul_apply, pow_succ', AlgHom.mul_apply]
-  exact map_dvd _ (((dvd_mul_left _ _).trans h).trans (map_dvd φ (d j)))
-
-theorem coprime3 : PsCoprimeStatement := by
-  intro O _ l φ h
-  simp only [← AlgHom.coe_pow]
-  have d (s : ℕ) : X ∣ (φ ^ s) X := by
-    induction s <;> simp_all [pow_succ', ((dvd_mul_right _ _).trans h).trans (map_dvd φ _)]
-  have e (a : PowerSeries O) (s : ℕ) (ha : a ∣ (φ ^ s) X) : C (l : O) ∈ Ideal.span {(φ ^ s) (X + C (l : O)), a} := by
-    obtain ⟨c, hc⟩ := ha
-    exact Ideal.mem_span_pair.2 ⟨1, -c, by grind [map_add, AlgHom.commutes]⟩
-  refine ⟨fun s => e X s (d s), fun s t hne => ?_⟩
-  wlog hlt : s < t generalizing s t
-  · rw [Set.pair_comm]; exact this t s hne.symm (by omega)
-  obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_lt hlt
-  rw [Set.pair_comm]
-  apply e
-  rw [add_assoc, pow_add, AlgHom.mul_apply, pow_succ', AlgHom.mul_apply]
-  exact map_dvd _ (((dvd_mul_left _ _).trans h).trans (map_dvd φ (d j)))
-
-theorem evalPoly2 {O T : Type} [CommRing O] [CommRing T] [Algebra O T]
-    (f : PowerSeries O →ₐ[O] T) (r : Polynomial O) :
-    f (r : PowerSeries O) = Polynomial.aeval (f X) r := by
-  rw [← Polynomial.aeval_algHom_apply, ← Polynomial.eval₂_C_X_eq_coe]; rfl
-
-theorem evalPoly3 {O T : Type} [CommRing O] [CommRing T] [Algebra O T]
-    (f : PowerSeries O →ₐ[O] T) (r : Polynomial O) :
-    f (r : PowerSeries O) = Polynomial.aeval (f X) r := by
-  induction r using Polynomial.induction_on <;> simp_all
-
-theorem ccEval2 {O S : Type} [CommRing O] [CommRing S] [Algebra O S]
-    (x : PowerSeries S) (r : Polynomial O) :
-    constantCoeff (Polynomial.aeval x r) = Polynomial.aeval (constantCoeff x) r := by
-  induction r using Polynomial.induction_on <;> simp_all
-
-theorem exponential2 : ExpRescaleStatement := fun S _ _ E h0 hd => by
-  have := IsAddTorsionFree.of_module_rat S
-  obtain rfl := exp_unique_of_derivative_eq_self hd h0
-  exact ⟨rfl, exp_pow_eq_rescale_exp⟩
-
-end Lab
