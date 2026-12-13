@@ -1,0 +1,66 @@
+name: core32-prune
+on:
+  push:
+    paths: ['core32/tools/**', '.github/workflows/core32-prune.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/share/powershell /usr/local/lib/node_modules
+          sudo docker image prune -af >/dev/null 2>&1 || true
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: homeowmorphism/riemann-hypothesis-original
+          path: orig
+          fetch-depth: 1
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Mathlib + project cache
+        working-directory: orig
+        run: lake exe cache get
+      - name: Build baseline AbsMain
+        working-directory: orig
+        shell: bash
+        run: source scripts/cache-env.sh && lake build Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.AbsMain
+      - name: Reachability report
+        working-directory: orig
+        shell: bash
+        run: |
+          source scripts/cache-env.sh
+          cp ../core32/tools/Prune.lean /tmp/Prune.lean
+          lake env lean /tmp/Prune.lean 2>&1 | tail -20
+          ls -la prune_report.json
+          python3 ../core32/tools/count.py prune_report.json src | tee -a $GITHUB_STEP_SUMMARY
+      - name: Prune
+        run: |
+          rm -rf pruned && mkdir pruned
+          python3 core32/tools/prune.py orig/prune_report.json orig/src pruned | tee -a $GITHUB_STEP_SUMMARY
+          cp -r pruned/. orig/src/
+          python3 core32/tools/count.py orig/prune_report.json orig/src | tee -a $GITHUB_STEP_SUMMARY
+      - name: Build pruned
+        working-directory: orig
+        shell: bash
+        continue-on-error: true
+        run: |
+          source scripts/cache-env.sh
+          set -o pipefail
+          lake build -KwarningAsError=false Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.AbsMain 2>&1 | tee ../build.log
+      - name: Publish to branch core32-prune
+        if: always()
+        run: |
+          grep -E "error:|✖" build.log | head -300 > errors.txt || true
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -B core32-prune
+          rm -rf core32/pruned && mkdir -p core32/pruned && cp -r pruned/. core32/pruned/ || true
+          cp errors.txt core32/pruned/ERRORS.txt
+          tail -c 200000 build.log > core32/pruned/build_tail.log || true
+          git add -f core32/pruned && git commit -qm "prune output" && git push -f origin core32-prune
