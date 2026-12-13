@@ -27,7 +27,7 @@ jobs:
           status=0
           files=(attempts/*.lean)
           if [[ "$GITHUB_REF_NAME" == dot/core12-core32-golf ]]; then
-            files=(attempts/best.lean attempts/dot-core12.lean)
+            files=(attempts/best.lean attempts/dot-core12*.lean)
           fi
           for f in "${files[@]}"; do
             echo "=== $f"
