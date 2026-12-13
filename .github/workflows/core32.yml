@@ -1,0 +1,51 @@
+name: core32
+on:
+  push:
+    paths: ['core32/**', '.github/workflows/core32.yml']
+  workflow_dispatch: {}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: homeowmorphism/riemann-hypothesis-original
+          path: orig
+      - uses: actions/cache/restore@v4
+        id: restore
+        with:
+          path: |
+            ~/.elan
+            orig/.lake
+          key: core32-${{ github.sha }}
+          restore-keys: core32-
+      - name: Install elan
+        run: |
+          [ -x ~/.elan/bin/lake ] || curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Overlay edits
+        run: |
+          if [ -d core32/Development ]; then cp -r core32/Development orig/src/; fi
+          cp core32/Solution.lean orig/src/Solution.lean
+          find core32 -name '*.lean' | xargs grep -nwE 'sorry|admit' && { echo "sorry/admit found"; exit 1; } || true
+      - name: Mathlib cache
+        working-directory: orig
+        run: lake exe cache get
+      - name: Build AbsMain closure
+        working-directory: orig
+        run: lake build Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.AbsMain
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: |
+            ~/.elan
+            orig/.lake
+          key: core32-${{ github.sha }}
+      - name: Check Solution + axioms
+        working-directory: orig
+        run: |
+          printf '\n#print axioms AlpogeRHCore32.curveDVRSpecializationPropagation\n' >> src/Solution.lean
+          lake env lean src/Solution.lean | tee out.txt
+          grep -q "depends on axioms: \[propext, Classical.choice, Quot.sound\]" out.txt && echo "RESULT core32 PASS" | tee -a $GITHUB_STEP_SUMMARY
