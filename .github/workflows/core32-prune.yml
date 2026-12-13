@@ -43,17 +43,29 @@ jobs:
       - name: Prune
         run: |
           rm -rf pruned && mkdir pruned
+          cp -r orig/src orig_src_backup
           python3 core32/tools/prune.py orig/prune_report.json orig/src pruned | tee -a $GITHUB_STEP_SUMMARY
           cp -r pruned/. orig/src/
           python3 core32/tools/count.py orig/prune_report.json orig/src | tee -a $GITHUB_STEP_SUMMARY
-      - name: Build pruned
-        working-directory: orig
+      - name: Build pruned + repair loop
         shell: bash
-        continue-on-error: true
+        run: |
+          cd orig; source scripts/cache-env.sh; cd ..
+          for r in 0 1 2 3 4 5 6 7; do
+            (cd orig && lake build Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.AbsMain > ../build.log 2>&1) && { echo "BUILD OK round $r" | tee -a $GITHUB_STEP_SUMMARY; break; }
+            out=$(python3 core32/tools/repair.py build.log orig_src_backup orig/src pruned $r); echo "$out" | tee -a $GITHUB_STEP_SUMMARY
+            echo "$out" | grep -q "restored 0$" && { echo "STUCK round $r" | tee -a $GITHUB_STEP_SUMMARY; grep error: build.log | head -20; break; }
+          done
+          python3 core32/tools/count.py orig/prune_report.json orig/src | tee -a $GITHUB_STEP_SUMMARY
+          cp orig/src/Solution.lean /dev/null 2>/dev/null || true
+      - name: Check axioms
+        shell: bash
+        working-directory: orig
         run: |
           source scripts/cache-env.sh
-          set -o pipefail
-          lake build -KwarningAsError=false Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.AbsMain 2>&1 | tee ../build.log
+          cp ../core32/Solution.lean src/Solution.lean
+          printf '\n#print axioms AlpogeRHCore32.curveDVRSpecializationPropagation\n' >> src/Solution.lean
+          lake env lean src/Solution.lean 2>&1 | tee -a $GITHUB_STEP_SUMMARY
       - name: Publish to branch core32-prune
         if: always()
         run: |
