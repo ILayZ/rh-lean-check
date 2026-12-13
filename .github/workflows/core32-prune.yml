@@ -1,7 +1,7 @@
 name: core32-prune
 on:
   push:
-    paths: ['core32/tools/**', '.github/workflows/core32-prune.yml']
+    paths: ['core32/tools/Prune.lean', 'core32/tools/prune.py', 'core32/tools/repair.py', 'core32/tools/apply_frozen.py', '.github/workflows/core32-prune.yml']
   workflow_dispatch: {}
 permissions:
   contents: write

@@ -1,0 +1,120 @@
+name: core32-golf
+on:
+  push:
+    paths: ['core32/tools/TryAuto.lean', 'core32/tools/auto_apply.py', '.github/workflows/core32-golf.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: write
+env:
+  TOP: Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.AbsMain
+jobs:
+  auto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/share/powershell /usr/local/lib/node_modules
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: homeowmorphism/riemann-hypothesis-original, path: orig, fetch-depth: 1 }
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Cache + overlay base + build
+        shell: bash
+        run: |
+          cd orig && lake exe cache get && cd ..
+          cp -r core32/base/. orig/src/
+          cd orig && source scripts/cache-env.sh && lake build $TOP > ../build.log 2>&1 || { tail -50 ../build.log; exit 1; }
+      - name: Editable list
+        shell: bash
+        working-directory: orig
+        run: |
+          source scripts/cache-env.sh
+          lake env lean ../core32/tools/Prune.lean 2>&1 | tail -3
+          python3 ../core32/tools/apply_frozen.py prune_report.json ../core32/frozen_upstream_manifest.json
+          python3 -c "import json;print('\n'.join(json.load(open('prune_report.json'))['editable']))" > editable.txt
+      - name: Try closing tactics
+        shell: bash
+        working-directory: orig
+        env: { SHARD: '${{ matrix.shard }}', NSHARDS: '16' }
+        run: |
+          source scripts/cache-env.sh
+          timeout 300m lake env lean ../core32/tools/TryAuto.lean 2>&1 | tail -20
+          ls -la auto_*.json
+      - uses: actions/upload-artifact@v4
+        with: { name: 'auto-${{ matrix.shard }}', path: orig/auto_*.json }
+  apply:
+    needs: auto
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/share/powershell /usr/local/lib/node_modules
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: homeowmorphism/riemann-hypothesis-original, path: orig, fetch-depth: 1 }
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - uses: actions/download-artifact@v4
+        with: { path: autos, merge-multiple: true }
+      - name: Cache + overlay base
+        shell: bash
+        run: |
+          cd orig && lake exe cache get && cd ..
+          cp -r core32/base/. orig/src/
+          cp -r orig/src base_src
+          cd orig && source scripts/cache-env.sh && lake env true
+      - name: Editable list + baseline count
+        shell: bash
+        working-directory: orig
+        run: |
+          source scripts/cache-env.sh
+          lake build $TOP > ../build0.log 2>&1 || { tail -50 ../build0.log; exit 1; }
+          lake env lean ../core32/tools/Prune.lean 2>&1 | tail -3
+          python3 ../core32/tools/apply_frozen.py prune_report.json ../core32/frozen_upstream_manifest.json
+          python3 ../core32/tools/count.py prune_report.json src | tee -a $GITHUB_STEP_SUMMARY
+      - name: Apply
+        run: |
+          ls autos
+          mkdir -p golfed
+          python3 core32/tools/auto_apply.py orig/src golfed autos/*.json | tee -a $GITHUB_STEP_SUMMARY
+          cp -r golfed/. orig/src/
+          python3 core32/tools/count.py orig/prune_report.json orig/src | tee -a $GITHUB_STEP_SUMMARY
+      - name: Build + repair loop
+        shell: bash
+        run: |
+          cd orig; source scripts/cache-env.sh; cd ..
+          for r in 0 1 2 3 4 5 6 7; do
+            (cd orig && lake build $TOP > ../build.log 2>&1) && { echo "BUILD OK round $r" | tee -a $GITHUB_STEP_SUMMARY; break; }
+            out=$(python3 core32/tools/repair.py build.log base_src orig/src golfed $r); echo "$out" | tee -a $GITHUB_STEP_SUMMARY
+            echo "$out" | grep -q "restored 0$" && { echo "STUCK round $r" | tee -a $GITHUB_STEP_SUMMARY; grep error: build.log | head -20; exit 1; }
+          done
+          python3 core32/tools/count.py orig/prune_report.json orig/src | tee -a $GITHUB_STEP_SUMMARY
+      - name: Check axioms
+        shell: bash
+        working-directory: orig
+        run: |
+          source scripts/cache-env.sh
+          cp ../core32/Solution.lean src/Solution.lean
+          printf '\n#print axioms AlpogeRHCore32.curveDVRSpecializationPropagation\n' >> src/Solution.lean
+          lake env lean src/Solution.lean 2>&1 | tee -a $GITHUB_STEP_SUMMARY
+      - name: Publish to branch core32-golf
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git checkout -B core32-golf
+          cp -r golfed/. core32/base/ 2>/dev/null || true
+          mkdir -p core32/golf_out; cp autos/*.json core32/golf_out/ 2>/dev/null || true
+          (grep -E "error:|✖" build.log | head -300 > core32/golf_out/ERRORS.txt) || true
+          git add -f core32 && git commit -qm "golf output" && git push -f origin core32-golf
