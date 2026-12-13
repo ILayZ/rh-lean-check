@@ -207,7 +207,7 @@ theorem descent : DescendDvdStatement := by
       (conv_rhs => rw [eq_X_mul_shift_add_const p]) <;>
       simp only [map_add, map_mul, add_mul, mul_assoc, shiftπ, constants,
         ← smul_eq_C_mul, map_smul]
-    case zero => simp only [coeff_zero_eq_constantCoeff_apply, constantCoeff_X, zero_mul, zero_add]
+    case zero => simp only [coeff_zero_eq_constantCoeff_apply, map_mul, constantCoeff_X, zero_mul, zero_add]
     case succ n ih => simp only [coeff_succ_X_mul, ih]
   have retract (p : PowerSeries O) : π (ι p) = p := by simpa [π1] using linear 1 p
   exact ⟨Function.LeftInverse.injective retract, fun p a ⟨c,hc⟩ =>
