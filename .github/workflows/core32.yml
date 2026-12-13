@@ -30,16 +30,18 @@ jobs:
       - name: Overlay edits
         run: |
           if [ -d core32/Development ]; then cp -r core32/Development orig/src/; fi
-          if test -f core32/rank-two-golf.patch; then
-            git -C orig apply --check < core32/rank-two-golf.patch
-            git -C orig apply < core32/rank-two-golf.patch
+          patch=core32/shared-lift-chain.patch
+          if ! test -f "$patch"; then patch=core32/rank-two-golf.patch; fi
+          if test -f "$patch"; then
+            git -C orig apply --check < "$patch"
+            git -C orig apply < "$patch"
           fi
           cp core32/Solution.lean orig/src/Solution.lean
           find core32 -name '*.lean' | xargs grep -nwE 'sorry|admit' && { echo "sorry/admit found"; exit 1; } || true
       - name: Build AbsMain closure
         working-directory: orig
         shell: bash
-        run: source scripts/cache-env.sh && lake build Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.AbsMain
+        run: source scripts/cache-env.sh && lake build Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.AbsMain Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.PropagationTheoremGL3
       - name: Check Solution + axioms
         working-directory: orig
         shell: bash

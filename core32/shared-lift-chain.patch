@@ -1,0 +1,65 @@
+--- a/src/Development/AutomorphicArithmetic/AutomorphicVarieties/CurveDVRSpecialization/ComponentsGoodRankTwo.lean
++++ b/src/Development/AutomorphicArithmetic/AutomorphicVarieties/CurveDVRSpecialization/ComponentsGoodRankTwo.lean
+@@ -20,6 +20,15 @@
+ set_option linter.overlappingInstances false
+ 
+ noncomputable section
++
++theorem UpperTheory.V.Pr.LocData.liftChain {R : Type} [CommRing R] (D : LocData R)
++    (P : PrimeSpectrum R) {Q : Ideal R} (h : Relation.ReflTransGen
++      (fun p q : Ideal R => p ∈ D.sharp.minimalPrimes ∧ q ∈ D.sharp.minimalPrimes ∧
++        (D.D1 : WithBot ℕ∞) ≤ qdim (p ⊔ q)) P.asIdeal Q) :
++    ∀ hQ : Q.IsPrime, Relation.ReflTransGen D.Adj P ⟨Q, hQ⟩ := by
++  induction h with
++  | refl => exact fun _ => Relation.ReflTransGen.refl
++  | tail _ hab ih => exact fun _ => (ih hab.1.1.1).tail hab
+ 
+ private theorem comp_min {A : Type} [CommRing A] {Y : Set (PrimeSpectrum A)}
+     (hY : Y ∈ irreducibleComponents (PrimeSpectrum A)) : ∃ η ∈ minimalPrimes A, ∀ p, p ∈ Y ↔ η ≤ p.asIdeal := by
+@@ -68,20 +77,7 @@
+   · intro P _ hP
+     exact hP
+   · intro P Q hP hQ
+-    have key : ∀ q : Ideal L.R, Relation.ReflTransGen
+-        (fun P Q => P ∈ (⊥ : Ideal L.R).minimalPrimes ∧ Q ∈ (⊥ : Ideal L.R).minimalPrimes ∧
+-          ((2 * F.d + 1 : ℕ) : WithBot ℕ∞) ≤ ringKrullDim (L.R ⧸ (P ⊔ Q))) P.asIdeal q →
+-        ∀ Q : PrimeSpectrum L.R, Q.asIdeal = q → Relation.ReflTransGen (ld M L).Adj P Q := by
+-      intro q h
+-      induction h with
+-      | refl =>
+-        intro Q hQ
+-        rw [PrimeSpectrum.ext hQ]
+-      | @tail b c _ hbc ih =>
+-        intro Q hQ
+-        subst hQ
+-        exact (ih ⟨b, hbc.1.1.1⟩ rfl).tail hbc
+-    exact key _ (hc.2 _ hP _ hQ) Q rfl
++    exact UpperTheory.V.Pr.LocData.liftChain (ld M L) P (hc.2 _ hP _ hQ) Q.isPrime
+   · intro P hP
+     exact Or.inl (ht _ hP)
+   · intro p hp hI hG P hP
+--- a/src/Development/AutomorphicArithmetic/AutomorphicVarieties/CurveDVRSpecialization/PropagationTheoremGL3.lean
++++ b/src/Development/AutomorphicArithmetic/AutomorphicVarieties/CurveDVRSpecialization/PropagationTheoremGL3.lean
+@@ -1,3 +1,4 @@
++import Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.ComponentsGoodRankTwo
+ import Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.PropagationTheoremGL2
+ import Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.NicePrimeEx
+ import Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.ExistsNicePrimeAboveOfLargeDim
+@@ -100,16 +101,7 @@
+       (h3.trans (π_mono L hJ)) hd
+     exact ⟨⟨p, hp.prime⟩, hp, ⟨hp.off, rfl, he'.2.2.trans (le_trans hJ hle)⟩, hle⟩
+   comp P hP hm := comp_of_ti hI hP hm
+-  chain P Q hP hQ := by
+-    have key : ∀ q : Ideal L.R, Relation.ReflTransGen
+-        (fun P Q : Ideal L.R => P ∈ I.minimalPrimes ∧ Q ∈ I.minimalPrimes ∧
+-          ((3 * F.d + 1 : ℕ) : WithBot ℕ∞) ≤ ringKrullDim (L.R ⧸ (P ⊔ Q))) P.asIdeal q →
+-        ∀ hq : q.IsPrime, Relation.ReflTransGen (ld M L I).Adj P ⟨q, hq⟩ := by
+-      intro q h
+-      induction h with
+-      | refl => exact fun _ => Relation.ReflTransGen.refl
+-      | tail _ hab ih => exact fun _ => (ih hab.1.1.1).tail hab
+-    exact key _ (hI.chained.2 _ hP _ hQ) Q.isPrime
++  chain P Q hP hQ := LocData.liftChain (ld M L I) P (hI.chained.2 _ hP _ hQ) Q.isPrime
+   dich P hP := hI.dich _ hP
+   p1 p hp hT hG P hle := h1 x L p.asIdeal hp hT hG P.asIdeal P.isPrime hle
+   p23 p hp hT q hpq hex P' hle hT' := by
