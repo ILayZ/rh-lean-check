@@ -1,0 +1,39 @@
+name: check
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-${{ hashFiles('lean-toolchain', 'lakefile.toml') }}
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Mathlib cache
+        run: lake exe cache get
+      - name: Build frozen statement
+        run: lake build Formalism
+      - name: Check attempts
+        run: |
+          status=0
+          for f in attempts/*.lean; do
+            echo "=== $f"
+            cp "$f" /tmp/A.lean
+            n=$(basename "$f" .lean | tr -c 'A-Za-z0-9\n' '_')
+            printf '\n#print axioms AlpogeRHCore12.cyclotomicPowerSeriesRigidity\n' >> /tmp/A.lean
+            start=$(date +%s)
+            if lake env lean /tmp/A.lean > /tmp/out.txt 2>&1; then r=PASS; else r=FAIL; status=1; fi
+            cat /tmp/out.txt
+            grep -nE '\bsorry\b|\badmit\b' "$f" && { r=FAIL; status=1; }
+            echo "RESULT $f $r $(( $(date +%s) - start ))s $(python3 scripts/count_tokens.py "$f" 2>&1 | tail -1)" | tee -a $GITHUB_STEP_SUMMARY
+          done
+          exit $status
