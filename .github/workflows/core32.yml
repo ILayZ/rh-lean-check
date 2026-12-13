@@ -13,39 +13,27 @@ jobs:
         with:
           repository: homeowmorphism/riemann-hypothesis-original
           path: orig
-      - uses: actions/cache/restore@v4
-        id: restore
-        with:
-          path: |
-            ~/.elan
-            orig/.lake
-          key: core32-${{ github.sha }}
-          restore-keys: core32-
       - name: Install elan
         run: |
-          [ -x ~/.elan/bin/lake ] || curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Mathlib + project cache
+        working-directory: orig
+        run: lake exe cache get
       - name: Overlay edits
         run: |
           if [ -d core32/Development ]; then cp -r core32/Development orig/src/; fi
           cp core32/Solution.lean orig/src/Solution.lean
           find core32 -name '*.lean' | xargs grep -nwE 'sorry|admit' && { echo "sorry/admit found"; exit 1; } || true
-      - name: Mathlib cache
-        working-directory: orig
-        run: lake exe cache get
       - name: Build AbsMain closure
         working-directory: orig
-        run: lake build Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.AbsMain
-      - uses: actions/cache/save@v4
-        if: always()
-        with:
-          path: |
-            ~/.elan
-            orig/.lake
-          key: core32-${{ github.sha }}
+        shell: bash
+        run: source scripts/cache-env.sh && lake build Development.AutomorphicArithmetic.AutomorphicVarieties.CurveDVRSpecialization.AbsMain
       - name: Check Solution + axioms
         working-directory: orig
+        shell: bash
         run: |
           printf '\n#print axioms AlpogeRHCore32.curveDVRSpecializationPropagation\n' >> src/Solution.lean
+          source scripts/cache-env.sh
           lake env lean src/Solution.lean | tee out.txt
           grep -q "depends on axioms: \[propext, Classical.choice, Quot.sound\]" out.txt && echo "RESULT core32 PASS" | tee -a $GITHUB_STEP_SUMMARY
