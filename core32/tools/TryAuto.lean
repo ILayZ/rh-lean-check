@@ -24,14 +24,14 @@ def autoTactics : List String :=
 def tryTac (ty : Expr) (tac : String) : TermElabM (Option Expr) := do
   let .ok stx := Parser.runParserCategory (← getEnv) `tactic tac | return none
   let s ← saveState
-  let ok ← try
-      withTheReader Core.Context (fun c => { c with maxHeartbeats := 40000 * 1000 }) <| withCurrHeartbeats do
+  let ok ← tryCatchRuntimeEx
+      (withTheReader Core.Context (fun c => { c with maxHeartbeats := 40000 * 1000 }) <| withCurrHeartbeats do
         let mv ← mkFreshExprMVar ty
         let rem ← Tactic.run mv.mvarId! (Tactic.evalTactic stx)
         synthesizeSyntheticMVarsNoPostponing
         let v ← instantiateMVars mv
-        pure (if rem.isEmpty && !v.hasSorry && !v.hasExprMVar then some v else none)
-    catch _ => pure none
+        pure (if rem.isEmpty && !v.hasSorry && !v.hasExprMVar then some v else none))
+      (fun _ => pure none)
   s.restore
   return ok
 
